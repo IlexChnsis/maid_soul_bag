@@ -2,6 +2,7 @@ package com.maidsoulbag.logic;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.item.EntityBroom;
 import com.maidsoulbag.MaidSoulBag;
+import com.maidsoulbag.logic.Msg;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,11 +39,14 @@ public final class BroomAutomation {
     private static final class Link {
         private final UUID playerId;
         private final UUID maidId;
+        private final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension;
         private boolean ridden;
 
-        private Link(UUID playerId, UUID maidId) {
+        private Link(UUID playerId, UUID maidId,
+                    net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) {
             this.playerId = playerId;
             this.maidId = maidId;
+            this.dimension = dimension;
         }
     }
 
@@ -86,7 +90,7 @@ public final class BroomAutomation {
         if (maidId == null) {
             return;
         }
-        LINKS.put(broom.getUUID(), new Link(ownerId, maidId));
+        LINKS.put(broom.getUUID(), new Link(ownerId, maidId, broom.level().dimension()));
         PLAYER_TO_BROOM.put(ownerId, broom.getUUID());
         // Place and ride are one action now. TLM only mounts a player who right-clicks the broom,
         // so do the same mount the interact method would have done.
@@ -136,7 +140,7 @@ public final class BroomAutomation {
 
     /** @return true when the link is done and should be removed. */
     private static boolean processLink(ServerPlayer player, UUID broomId, Link link) {
-        EntityBroom broom = findBroom(player.server, broomId);
+        EntityBroom broom = findBroom(player.server, broomId, link.playerId);
         if (broom == null || broom.isRemoved()) {
             finish(player, link, null, false);
             return true;
@@ -158,7 +162,7 @@ public final class BroomAutomation {
             broom.discard();
         }
         boolean recalled = BagActions.recallMaidById(player, link.maidId);
-        player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+        Msg.send(player, net.minecraft.network.chat.Component.translatable(
                 recalled ? "message.maid_soul_bag.broom_returned"
                         : "message.maid_soul_bag.broom_returned_no_maid"));
     }
@@ -168,12 +172,25 @@ public final class BroomAutomation {
         PLAYER_TO_BROOM.remove(playerId);
     }
 
-    private static EntityBroom findBroom(MinecraftServer server, UUID broomId) {
-        for (ServerLevel level : server.getAllLevels()) {
-            for (Entity entity : level.getAllEntities()) {
-                if (entity instanceof EntityBroom broom && broom.getUUID().equals(broomId)) {
+    private static EntityBroom findBroom(MinecraftServer server, UUID broomId, UUID playerId) {
+        // Resolve through the recorded dimension first: Entity#getEntity is a hash lookup, while
+        // scanning every loaded entity of every level once per tick is far too expensive.
+        Link link = LINKS.get(broomId);
+        if (link != null) {
+            ServerLevel level = server.getLevel(link.dimension);
+            if (level != null) {
+                Entity entity = level.getEntity(broomId);
+                if (entity instanceof EntityBroom broom) {
                     return broom;
                 }
+                // The broom is not loaded in its dimension: treat it as gone instead of scanning.
+                return null;
+            }
+        }
+        for (ServerLevel level : server.getAllLevels()) {
+            Entity entity = level.getEntity(broomId);
+            if (entity instanceof EntityBroom broom) {
+                return broom;
             }
         }
         return null;
@@ -193,7 +210,7 @@ public final class BroomAutomation {
         if (maidId == null) {
             return false;
         }
-        LINKS.put(broom.getUUID(), new Link(player.getUUID(), maidId));
+        LINKS.put(broom.getUUID(), new Link(player.getUUID(), maidId, broom.level().dimension()));
         PLAYER_TO_BROOM.put(player.getUUID(), broom.getUUID());
         return true;
     }

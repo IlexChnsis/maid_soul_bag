@@ -25,10 +25,17 @@ public final class BagUtil {
     }
 
     public static Optional<ItemStack> findBag(Player player) {
+        return findBagSlot(player).map(SlotResult::stack);
+    }
+
+    /**
+     * Same lookup as {@link #findBag} but keeps the slot information, so callers can tell which
+     * bag they are looking at (the GUI uses this to detect that the worn bag changed).
+     */
+    public static Optional<SlotResult> findBagSlot(Player player) {
         return CuriosApi.getCuriosInventory(player)
                 .flatMap(handler -> handler.findFirstCurio(MaidSoulBag.SOUL_BAG.get()))
-                .map(SlotResult::stack)
-                .filter(stack -> !stack.isEmpty());
+                .filter(result -> !result.stack().isEmpty());
     }
 
     public static List<ItemStack> readContents(ItemStack bag) {
@@ -56,6 +63,47 @@ public final class BagUtil {
 
     public static int storedCount(ItemStack bag) {
         return bag.getOrDefault(MaidSoulBag.COUNT.get(), 0);
+    }
+
+    /**
+     * The empty soul spell a release leaves behind, remembering which maid it released. That is the
+     * only record linking a live maid to this bag; maids without such a record are none of our
+     * business (the player may have placed them with a plain soul spell, tamed them in the world,
+     * or they may belong to a different bag).
+     */
+    public static ItemStack emptyCharmFor(UUID maidId) {
+        ItemStack empty = InitItems.SMART_SLAB_EMPTY.get().getDefaultInstance();
+        if (maidId != null) {
+            empty.set(MaidSoulBag.RELEASED_MAID.get(), maidId);
+        }
+        return empty;
+    }
+
+    /** UUIDs of the maids this bag has released and not yet recalled. */
+    public static java.util.Set<UUID> releasedIds(ItemStack bag) {
+        java.util.Set<UUID> out = new java.util.HashSet<>();
+        for (ItemStack stack : readContents(bag)) {
+            if (isSoulSlab(stack) && stack.has(MaidSoulBag.RELEASED_MAID.get())) {
+                UUID id = stack.get(MaidSoulBag.RELEASED_MAID.get());
+                if (id != null) {
+                    out.add(id);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Slot of the empty soul spell that released {@code maidId}, falling back to any free slot. */
+    public static int takeCharmSlot(List<ItemStack> contents, UUID maidId) {
+        if (maidId != null) {
+            for (int i = 0; i < CAPACITY; i++) {
+                ItemStack stack = i < contents.size() ? contents.get(i) : ItemStack.EMPTY;
+                if (isSoulSlab(stack) && maidId.equals(stack.get(MaidSoulBag.RELEASED_MAID.get()))) {
+                    return i;
+                }
+            }
+        }
+        return firstCharmSlot(contents);
     }
 
     public static int firstEmptySlot(List<ItemStack> contents) {

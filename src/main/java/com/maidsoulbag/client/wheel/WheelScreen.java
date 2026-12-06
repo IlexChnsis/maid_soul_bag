@@ -29,10 +29,26 @@ import java.util.List;
  */
 public class WheelScreen extends Screen {
     private static final int BAR_GAP = 56;
-    private static final int CENTER_WIDTH = 240;
+    private static final int CENTER_WIDTH = 260;
     private static final int CENTER_HEIGHT = 40;
-    private static final int SIDE_WIDTH = 200;
-    private static final int SIDE_HEIGHT = 28;
+    private static final int SIDE_WIDTH = 210;
+    private static final int SIDE_HEIGHT = 30;
+    /** Horizontal padding inside a bar. */
+    private static final int PAD = 8;
+
+    // ------------------------------------------------------------------
+    // Row layout
+    // ------------------------------------------------------------------
+    // Every bar is laid out in measured blocks instead of percentages: each text is truncated to
+    // the space that is actually left, so a long name or a long status can never overlap the next
+    // block, no matter how the row is scaled.
+    //   line 1:  name task ........... health
+    //   line 2:  favor ................ status
+    // The name and the task form one unit: they share the room left of the health block and are
+    // truncated together, so a long name pushes the task out before either of them can overlap.
+    private static final int LINE_1_Y = -6;
+    private static final int LINE_2_Y = 6;
+    private static final int GAP = 6;
     private static final int MAX_VISIBLE_DISTANCE = 2; // snap values beyond this to their target
 
     private final List<WheelRow> rows = new ArrayList<>();
@@ -163,32 +179,65 @@ public class WheelScreen extends Screen {
         }
 
         Font barFont = this.font;
-        int baseline = -3;
-        int nameX = -halfWidth + 8;
-        int nameWidth = (int) (barWidth * 0.32F);
-        String name = barFont.plainSubstrByWidth(row.name.getString(), nameWidth);
-        graphics.drawString(barFont, name, nameX, baseline, withAlpha(0xFFF2EAD3, alpha), false);
+        int left = -halfWidth + PAD;
+        int right = halfWidth - PAD;
 
-        int favorX = -halfWidth + (int) (barWidth * 0.37F);
-        graphics.drawString(barFont, row.favorText, favorX, baseline, withAlpha(0xFFE8C36A, alpha), false);
+        // Line 1: name (left, may be shortened) + health (right).
+        int healthWidth = barFont.width(row.healthText);
+        int healthX = right - healthWidth;
+        graphics.drawString(barFont, row.healthText, healthX, LINE_1_Y,
+                withAlpha(0xFFD8CBB0, alpha), false);
 
-        int healthX = -halfWidth + (int) (barWidth * 0.53F);
-        graphics.drawString(barFont, row.healthText, healthX, baseline, withAlpha(0xFFD8CBB0, alpha), false);
-
-        int rightLimit = halfWidth - 8;
-        int available = rightLimit - (healthX + barFont.width(row.healthText) + 6);
-        Component status = row.statusText;
-        int statusWidth = barFont.width(status);
-        if (statusWidth > available && available > 6) {
-            String cut = barFont.plainSubstrByWidth(status.getString(),
-                    Math.max(2, available - barFont.width("…")));
-            status = Component.literal(cut + "…");
-            statusWidth = barFont.width(status);
+        int nameRoom = healthX - GAP - left;
+        if (nameRoom > 8) {
+            drawNameWithTask(graphics, barFont, row, left, LINE_1_Y, nameRoom, alpha);
         }
-        graphics.drawString(barFont, status, rightLimit - statusWidth, baseline,
-                withAlpha(row.statusColor(), alpha), false);
+
+        // Line 2: favor (left, may be shortened) + status (right).
+        int statusWidth = barFont.width(row.statusText);
+        int statusX = right - statusWidth;
+        if (statusWidth < right - left - 8) {
+            graphics.drawString(barFont, row.statusText, statusX, LINE_2_Y,
+                    withAlpha(row.statusColor(), alpha), false);
+        }
+
+        int favorRoom = (statusWidth < right - left - 8 ? statusX - GAP : right) - left;
+        if (favorRoom > 8) {
+            String favor = barFont.plainSubstrByWidth(row.favorText.getString(), favorRoom);
+            graphics.drawString(barFont, favor, left, LINE_2_Y,
+                    withAlpha(0xFFE8C36A, alpha), false);
+        }
 
         pose.popPose();
+    }
+
+    /**
+     * Draws "name task" inside {@code room}: the name keeps its bright colour and the task follows
+     * in a dimmer one. The layout is unchanged, but the task has priority - its width is reserved
+     * first and only the name is shortened when space runs out, so a long name never eats the task.
+     */
+    private static void drawNameWithTask(GuiGraphics graphics, Font font, WheelRow row,
+                                         int x, int y, int room, float alpha) {
+        String name = row.name.getString();
+        String task = row.taskText.getString();
+        if (task.isBlank()) {
+            graphics.drawString(font, font.plainSubstrByWidth(name, room), x, y,
+                    withAlpha(0xFFF2EAD3, alpha), false);
+            return;
+        }
+        int gap = font.width(" ");
+        int taskWidth = font.width(task);
+        if (taskWidth + gap >= room) {
+            // No usable room for a name: keep the task (truncated only in this extreme case).
+            graphics.drawString(font, font.plainSubstrByWidth(task, room), x, y,
+                    withAlpha(0xFFA99F8C, alpha), false);
+            return;
+        }
+        int nameRoom = room - taskWidth - gap;
+        String shownName = font.plainSubstrByWidth(name, nameRoom);
+        int taskX = x + font.width(shownName) + gap;
+        graphics.drawString(font, shownName, x, y, withAlpha(0xFFF2EAD3, alpha), false);
+        graphics.drawString(font, task, taskX, y, withAlpha(0xFFA99F8C, alpha), false);
     }
 
     private static int withAlpha(int color, float alpha) {

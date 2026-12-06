@@ -44,8 +44,12 @@ public final class SelfTest {
         String slots = top.theillusivec4.curios.api.CuriosApi.getItemStackSlots(bag, level).keySet().toString();
         log(source, "stage=0 bagItemSlots=" + slots + " bagIsSoulBag=" + bag.is(MaidSoulBag.SOUL_BAG.get()));
 
-        // 1) recall own maid
+        // 1) recall own maid. She must be tracked by the bag first: a maid that was never released
+        //    from this bag is intentionally ignored (see stage 18).
         EntityMaid ownMaid = spawnMaid(level, player, player.getX() + 2.5D, player.getZ() + 0.5D);
+        List<ItemStack> seed = BagUtil.readContents(bag);
+        seed.set(0, BagUtil.emptyCharmFor(ownMaid.getUUID()));
+        BagUtil.writeContents(bag, seed);
         BagActions.recallFrom(player, bag);
         int stored = BagUtil.storedCount(bag);
         boolean ownGone = !ownMaid.isAlive() || ownMaid.isRemoved();
@@ -141,6 +145,9 @@ public final class SelfTest {
         boolean maidOnBroom = ridingMaid.startRiding(broom);
         boolean playerOnBroom = player.startRiding(broom, true);
         ItemStack rideBag = new ItemStack(MaidSoulBag.SOUL_BAG.get());
+        List<ItemStack> rideContents = BagUtil.readContents(rideBag);
+        rideContents.set(0, BagUtil.emptyCharmFor(ridingMaid.getUUID()));
+        BagUtil.writeContents(rideBag, rideContents);
         BagActions.recallFrom(player, rideBag);
         boolean ridingMaidStillThere = ridingMaid.isAlive() && !ridingMaid.isRemoved();
         log(source, "stage=9 sameVehicleSkip maidOnBroom=" + maidOnBroom + " playerOnBroom=" + playerOnBroom
@@ -180,6 +187,8 @@ public final class SelfTest {
         List<ItemStack> wheelContents = BagUtil.readContents(wheelBag);
         wheelContents.set(0, wheelLowCharm);
         wheelContents.set(1, wheelHighCharm);
+        wheelContents.set(2, BagUtil.emptyCharmFor(wheelLiveMaid.getUUID()));
+        wheelContents.set(3, BagUtil.emptyCharmFor(wheelRidingMaid.getUUID()));
         BagUtil.writeContents(wheelBag, wheelContents);
 
         // 10) wheel row list: 2 stored + 1 released + 1 riding
@@ -193,10 +202,13 @@ public final class SelfTest {
                 .filter(e -> e.status() == com.maidsoulbag.network.WheelEntryData.STATUS_RIDING).count();
         boolean nameParsed = state.stream()
                 .anyMatch(e -> e.stored() && e.nameJson().contains("轮盘甲"));
+        boolean storedTaskParsed = state.stream()
+                .anyMatch(e -> e.stored() && e.taskNameJson() != null && !e.taskNameJson().isBlank());
         log(source, "stage=10 wheelState rows=" + state.size() + " stored=" + wheelStored
                 + " released=" + wheelReleasedRows + " riding=" + wheelRidingRows
-                + " nameParsed=" + nameParsed + " maidMounted=" + wheelMaidMounted
-                + " (expect 4/2/1/1/true/true)");
+                + " nameParsed=" + nameParsed + " storedTask=" + storedTaskParsed
+                + " maidMounted=" + wheelMaidMounted
+                + " (expect 4/2/1/1/true/true/true; storedTask proves bagged maids still report a task)");
 
         // 11) wheel release by slot: the stored charm must spawn its maid at the owner position
         BagActions.resetCooldown(testId);
@@ -241,6 +253,8 @@ public final class SelfTest {
         broomStoreContents.set(0, new ItemStack(InitItems.BROOM.get()));
         broomStoreContents.set(1, new ItemStack(InitItems.BROOM.get()));
         broomStoreContents.set(2, filterCharm);
+        broomStoreContents.set(3, BagUtil.emptyCharmFor(wheelLiveMaid.getUUID()));
+        broomStoreContents.set(4, BagUtil.emptyCharmFor(wheelRidingMaid.getUUID()));
         BagUtil.writeContents(broomStoreBag, broomStoreContents);
         List<com.maidsoulbag.network.WheelEntryData> broomState =
                 com.maidsoulbag.logic.WheelService.buildState(player, broomStoreBag);
@@ -285,6 +299,20 @@ public final class SelfTest {
         boolean fullRefused = !BagActions.storeBroomInBag(player, returnBag);
         log(source, "stage=17 broomReturn toBag=" + broomToBag + " broomInBag=" + broomInBag
                 + " fullRefused=" + fullRefused + " (expect true/1/true)");
+
+        // 18) a maid this bag never released must be ignored by both the bulk recall and the wheel
+        BagActions.resetCooldown(testId);
+        EntityMaid outsideMaid = spawnMaid(level, player, player.getX() + 1.5D, player.getZ() + 3.5D);
+        ItemStack outsideBag = new ItemStack(MaidSoulBag.SOUL_BAG.get());
+        BagActions.recallFrom(player, outsideBag);
+        boolean outsideKept = outsideMaid.isAlive() && !outsideMaid.isRemoved();
+        boolean outsideInBag = BagUtil.storedCount(outsideBag) != 0;
+        boolean outsideInWheel = com.maidsoulbag.logic.WheelService.buildState(player, outsideBag).stream()
+                .anyMatch(row -> !row.stored() && row.entityId() == outsideMaid.getId());
+        log(source, "stage=18 outsideMaidIgnored kept=" + outsideKept
+                + " notInBag=" + !outsideInBag + " notInWheel=" + !outsideInWheel
+                + " (expect true/true/true: only maids released from this bag are involved)");
+        outsideMaid.discard();
 
         wheelLiveMaid.discard();
         wheelRidingMaid.stopRiding();

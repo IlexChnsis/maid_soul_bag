@@ -31,13 +31,17 @@ public final class CommonEvents {
 
     @SubscribeEvent
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        PayloadRegistrar registrar = event.registrar("2");
         registrar.playToServer(BagActionPayload.TYPE, BagActionPayload.STREAM_CODEC, BagActionPayload::handle);
 
-        // Wheel: list request (client -> server) ...
+        // Wheel: list request (client -> server). Building the list walks every loaded entity of
+        // every level, so a client spamming the request must not be able to force that per packet.
         registrar.playToServer(WheelRequestPayload.TYPE, WheelRequestPayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
+                        if (WheelService.throttle(player)) {
+                            return;
+                        }
                         List<WheelEntryData> entries = WheelService.buildState(player);
                         context.reply(new WheelStatePayload(entries, WheelService.emptyReason(player)));
                     }

@@ -4,7 +4,6 @@ import com.maidsoulbag.client.MaidNameUtil;
 import com.maidsoulbag.network.WheelEntryData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 /**
  * Client side view of one wheel row.
@@ -14,17 +13,19 @@ final class WheelRow {
     final Component favorText;
     final Component healthText;
     final Component statusText;
+    final Component taskText;
     final int status;
     final boolean stored;
     final int bagSlot;
     final int entityId;
 
     private WheelRow(Component name, Component favorText, Component healthText, Component statusText,
-                     int status, boolean stored, int bagSlot, int entityId) {
+                     Component taskText, int status, boolean stored, int bagSlot, int entityId) {
         this.name = name;
         this.favorText = favorText;
         this.healthText = healthText;
         this.statusText = statusText;
+        this.taskText = taskText;
         this.status = status;
         this.stored = stored;
         this.bagSlot = bagSlot;
@@ -33,12 +34,25 @@ final class WheelRow {
 
     static WheelRow of(WheelEntryData entry) {
         Component name = parseName(entry);
-        Component favor = Component.translatable("gui.maid_soul_bag.favor", entry.favorability());
+        Component favor = favorText(entry);
         Component health = Component.literal(
                 Math.max(0, Math.round(entry.health())) + "/" + Math.max(1, Math.round(entry.maxHealth())));
         Component status = statusText(entry);
-        return new WheelRow(name, favor, health, status, entry.status(), entry.stored(),
+        Component task = parseTask(entry);
+        return new WheelRow(name, favor, health, status, task, entry.status(), entry.stored(),
                 entry.bagSlot(), entry.entityId());
+    }
+
+    /**
+     * "好感等级：X" plus the points earned inside that level. Level 3 is the cap, so the point
+     * part is omitted there (there is no next level to progress towards).
+     */
+    private static Component favorText(WheelEntryData entry) {
+        int level = entry.favorLevel();
+        if (level >= 3) {
+            return Component.translatable("gui.maid_soul_bag.favor.max", level);
+        }
+        return Component.translatable("gui.maid_soul_bag.favor", level, Math.max(0, entry.favorInLevel()));
     }
 
     private static Component parseName(WheelEntryData entry) {
@@ -55,6 +69,24 @@ final class WheelRow {
             }
         }
         return MaidNameUtil.modelName(entry.modelId());
+    }
+
+    /** Current task name, shown inline right after the maid name. */
+    private static Component parseTask(WheelEntryData entry) {
+        if (entry.taskNameJson() == null || entry.taskNameJson().isBlank()) {
+            return Component.empty();
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        try {
+            Component parsed = Component.Serializer.fromJson(entry.taskNameJson(),
+                    minecraft.level == null ? net.minecraft.core.RegistryAccess.EMPTY : minecraft.level.registryAccess());
+            if (parsed != null && !parsed.getString().isBlank()) {
+                return parsed;
+            }
+        } catch (Exception ignored) {
+            // no task suffix
+        }
+        return Component.empty();
     }
 
     private static Component statusText(WheelEntryData entry) {
@@ -97,9 +129,5 @@ final class WheelRow {
     /** Name shown in the "cannot recall while riding" hint. */
     Component shortName() {
         return name;
-    }
-
-    static float clampSelected(int selected, int size) {
-        return Mth.clamp(selected, 0, Math.max(0, size - 1));
     }
 }

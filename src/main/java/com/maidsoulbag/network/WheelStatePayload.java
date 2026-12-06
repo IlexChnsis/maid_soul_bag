@@ -18,6 +18,9 @@ public record WheelStatePayload(List<WheelEntryData> entries, int reason) implem
     /** The player does not wear a soul bag. */
     public static final int REASON_NO_BAG = 1;
 
+    /** Hard cap on rows read from the wire, so a broken packet cannot allocate freely. */
+    private static final int MAX_ROWS = 512;
+
     public static final Type<WheelStatePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(MaidSoulBag.MODID, "wheel_state"));
 
@@ -26,8 +29,8 @@ public record WheelStatePayload(List<WheelEntryData> entries, int reason) implem
                 @Override
                 public WheelStatePayload decode(RegistryFriendlyByteBuf buf) {
                     int reason = buf.readVarInt();
-                    int size = buf.readVarInt();
-                    List<WheelEntryData> entries = new ArrayList<>(Math.min(size, 64));
+                    int size = Math.max(0, Math.min(MAX_ROWS, buf.readVarInt()));
+                    List<WheelEntryData> entries = new ArrayList<>(size);
                     for (int i = 0; i < size; i++) {
                         boolean stored = buf.readBoolean();
                         int bagSlot = buf.readVarInt();
@@ -35,12 +38,16 @@ public record WheelStatePayload(List<WheelEntryData> entries, int reason) implem
                         String nameJson = buf.readUtf();
                         String modelId = buf.readUtf();
                         int favorability = buf.readVarInt();
+                        int favorLevel = buf.readVarInt();
+                        int favorInLevel = buf.readVarInt();
                         float health = buf.readFloat();
                         float maxHealth = buf.readFloat();
                         int status = buf.readVarInt();
                         String dimensionId = buf.readUtf();
+                        String taskNameJson = buf.readUtf();
                         entries.add(new WheelEntryData(stored, bagSlot, entityId, nameJson, modelId,
-                                favorability, health, maxHealth, status, dimensionId));
+                                favorability, favorLevel, favorInLevel, health, maxHealth, status,
+                                dimensionId, taskNameJson));
                     }
                     return new WheelStatePayload(entries, reason);
                 }
@@ -56,10 +63,13 @@ public record WheelStatePayload(List<WheelEntryData> entries, int reason) implem
                         buf.writeUtf(entry.nameJson());
                         buf.writeUtf(entry.modelId());
                         buf.writeVarInt(entry.favorability());
+                        buf.writeVarInt(entry.favorLevel());
+                        buf.writeVarInt(entry.favorInLevel());
                         buf.writeFloat(entry.health());
                         buf.writeFloat(entry.maxHealth());
                         buf.writeVarInt(entry.status());
                         buf.writeUtf(entry.dimensionId());
+                        buf.writeUtf(entry.taskNameJson());
                     }
                 }
             };

@@ -40,7 +40,7 @@ public final class BagActions {
         }
         ItemStack bag = BagUtil.findBag(player).orElse(null);
         if (bag == null) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.not_equipped"));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.not_equipped"));
             return;
         }
         player.openMenu(new SimpleMenuProvider(
@@ -50,12 +50,12 @@ public final class BagActions {
 
     public static void release(ServerPlayer player) {
         if (isOnCooldown(player)) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.cooldown"));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.cooldown"));
             return;
         }
         ItemStack bag = BagUtil.findBag(player).orElse(null);
         if (bag == null) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.not_equipped"));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.not_equipped"));
             return;
         }
         releaseFrom(player, bag);
@@ -80,9 +80,11 @@ public final class BagActions {
                 skippedOwner++;
                 continue;
             }
+            UUID maidId = BagUtil.maidIdOf(charm);
             if (spawnMaid(player, charm)) {
-                // Same semantics as TLM: a used soul spell item becomes an empty soul spell.
-                contents.set(i, InitItems.SMART_SLAB_EMPTY.get().getDefaultInstance());
+                // Same semantics as TLM: a used soul spell item becomes an empty soul spell, which
+                // also remembers which maid it released so only those maids are ever recalled.
+                contents.set(i, BagUtil.emptyCharmFor(maidId));
                 released++;
             } else {
                 failed++;
@@ -96,31 +98,31 @@ public final class BagActions {
 
         if (released == 0) {
             if (skippedOwner > 0) {
-                player.sendSystemMessage(Component.translatable("message.maid_soul_bag.only_others"));
+                Msg.send(player, Component.translatable("message.maid_soul_bag.only_others"));
             } else if (failed > 0) {
-                player.sendSystemMessage(Component.translatable("message.maid_soul_bag.failed_place", failed));
+                Msg.send(player, Component.translatable("message.maid_soul_bag.failed_place", failed));
             } else {
-                player.sendSystemMessage(Component.translatable("message.maid_soul_bag.empty"));
+                Msg.send(player, Component.translatable("message.maid_soul_bag.empty"));
             }
             return;
         }
-        player.sendSystemMessage(Component.translatable("message.maid_soul_bag.released", released));
+        Msg.send(player, Component.translatable("message.maid_soul_bag.released", released));
         if (skippedOwner > 0) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.skipped_owner", skippedOwner));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.skipped_owner", skippedOwner));
         }
         if (failed > 0) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.failed_place", failed));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.failed_place", failed));
         }
     }
 
     public static void recall(ServerPlayer player) {
         if (isOnCooldown(player)) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.cooldown"));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.cooldown"));
             return;
         }
         ItemStack bag = BagUtil.findBag(player).orElse(null);
         if (bag == null) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.not_equipped"));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.not_equipped"));
             return;
         }
         recallFrom(player, bag);
@@ -131,10 +133,11 @@ public final class BagActions {
         closeBagMenu(player);
         List<ItemStack> contents = BagUtil.readContents(bag);
         if (BagUtil.firstCharmSlot(contents) < 0) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.full", BagUtil.CAPACITY));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.full", BagUtil.CAPACITY));
             return;
         }
 
+        java.util.Set<UUID> releasedIds = BagUtil.releasedIds(bag);
         int recalled = 0;
         int skippedRiding = 0;
         int skippedSpecial = 0;
@@ -155,7 +158,11 @@ public final class BagActions {
         }
 
         for (EntityMaid maid : candidates) {
-            int slot = BagUtil.firstCharmSlot(contents);
+            // Only maids that came out of this bag. Everything else in the world is left alone.
+            if (!releasedIds.contains(maid.getUUID())) {
+                continue;
+            }
+            int slot = BagUtil.takeCharmSlot(contents, maid.getUUID());
             if (slot < 0) {
                 noRoom++;
                 continue;
@@ -193,21 +200,21 @@ public final class BagActions {
 
         if (recalled == 0 && skippedRiding == 0 && skippedSpecial == 0
                 && skippedBlocked == 0 && noRoom == 0) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.recall_none"));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.recall_none"));
             return;
         }
-        player.sendSystemMessage(Component.translatable("message.maid_soul_bag.recalled", recalled));
+        Msg.send(player, Component.translatable("message.maid_soul_bag.recalled", recalled));
         if (skippedRiding > 0) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.recall_riding", skippedRiding));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.recall_riding", skippedRiding));
         }
         if (skippedSpecial > 0) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.recall_special", skippedSpecial));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.recall_special", skippedSpecial));
         }
         if (skippedBlocked > 0) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.recall_blocked", skippedBlocked));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.recall_blocked", skippedBlocked));
         }
         if (noRoom > 0) {
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.recall_full", noRoom));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.recall_full", noRoom));
         }
     }
 
@@ -279,10 +286,10 @@ public final class BagActions {
         if (!spawnMaidAt(player, charm, x, y, z, yaw)) {
             return null;
         }
-        contents.set(slot, InitItems.SMART_SLAB_EMPTY.get().getDefaultInstance());
+        contents.set(slot, BagUtil.emptyCharmFor(BagUtil.maidIdOf(charm)));
         BagUtil.writeContents(bag, contents);
         BagUtil.saveBag(player, bag);
-        player.sendSystemMessage(Component.translatable("message.maid_soul_bag.broom_released",
+        Msg.send(player, Component.translatable("message.maid_soul_bag.broom_released",
                 BagUtil.favorabilityOf(charm)));
         return maidId;
     }
@@ -292,31 +299,39 @@ public final class BagActions {
         return recallMaidByIdTo(player, BagUtil.findBag(player).orElse(null), maidId);
     }
 
-    /** Same as {@link #recallMaidById} but with an explicit bag stack (self test). */
+    /**
+     * Same as {@link #recallMaidById} but with an explicit bag stack (self test).
+     * <p>
+     * The free slot is resolved <em>before</em> the maid is removed: a full bag or a missing bag
+     * must leave the maid in the world, never turn it into a soul spell lying on the floor (that
+     * spell is not a soul bag, so lava, fire or a void fall would destroy it together with the maid).
+     */
     public static boolean recallMaidByIdTo(ServerPlayer player, ItemStack bag, UUID maidId) {
         EntityMaid maid = findMaid(player, maidId);
         if (maid == null || !maid.isAlive() || maid.isRemoved()) {
             return false;
         }
+        if (bag == null) {
+            Msg.send(player, Component.translatable("message.maid_soul_bag.not_equipped"));
+            return false;
+        }
+        List<ItemStack> contents = BagUtil.readContents(bag);
+        int slot = BagUtil.takeCharmSlot(contents, maidId);
+        if (slot < 0) {
+            Msg.send(player, Component.translatable("message.maid_soul_bag.broom_recall_full"));
+            return false;
+        }
         ItemStack charm = InitItems.SMART_SLAB_HAS_MAID.get().getDefaultInstance();
         ItemSmartSlab.storeMaidData(charm, maid);
+        if (!charm.has(InitDataComponent.MAID_INFO.get())) {
+            return false;
+        }
         maid.discard();
         if (!maid.isRemoved()) {
             // Another mod blocked the removal: do not duplicate the maid.
             MaidSoulBag.LOGGER.warn("[MaidSoulBag] recall blocked by another mod for maid {}", maid.getUUID());
+            Msg.send(player, Component.translatable("message.maid_soul_bag.recall_blocked", 1));
             return false;
-        }
-
-        if (bag == null) {
-            player.drop(charm, false);
-            return true;
-        }
-        List<ItemStack> contents = BagUtil.readContents(bag);
-        int slot = BagUtil.firstCharmSlot(contents);
-        if (slot < 0) {
-            player.drop(charm, false);
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.broom_recall_full"));
-            return true;
         }
         contents.set(slot, charm);
         BagUtil.writeContents(bag, contents);
@@ -334,7 +349,7 @@ public final class BagActions {
             if (storeBroomInBag(player, bag)) {
                 return;
             }
-            player.sendSystemMessage(Component.translatable("message.maid_soul_bag.broom_bag_full"));
+            Msg.send(player, Component.translatable("message.maid_soul_bag.broom_bag_full"));
         }
         ItemStack broom = new ItemStack(InitItems.BROOM.get());
         if (!player.getInventory().add(broom)) {

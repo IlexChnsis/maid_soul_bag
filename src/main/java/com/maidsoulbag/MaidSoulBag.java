@@ -44,6 +44,16 @@ public final class MaidSoulBag {
             DATA_COMPONENTS.registerComponentType("contents",
                     builder -> builder.persistent(ItemStack.OPTIONAL_CODEC.listOf()));
 
+    /**
+     * UUID of the maid a soul spell was used on. Written onto the empty soul spell that a release
+     * leaves behind, so the bag can tell which live maids actually came out of it: everything else
+     * that belongs to the player must stay untouched.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<java.util.UUID>> RELEASED_MAID =
+            DATA_COMPONENTS.registerComponentType("released_maid",
+                    builder -> builder.persistent(net.minecraft.core.UUIDUtil.CODEC)
+                            .networkSynchronized(net.minecraft.core.UUIDUtil.STREAM_CODEC));
+
     /** Cached number of stored charms, networked so the tooltip works client side. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> COUNT =
             DATA_COMPONENTS.registerComponentType("count",
