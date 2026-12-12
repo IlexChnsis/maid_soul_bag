@@ -5,11 +5,12 @@
 
 - modid：`maid_soul_bag`；显示名：`Maid Soul Bag`
 - 许可：MIT
-- 目标环境：Minecraft 1.21.1 / NeoForge 21.1.219+ / Touhou Little Maid 1.5.3+ / Curios 9.0+
+- 目标环境：Minecraft 1.21.1 / NeoForge 21.1.248+ / Touhou Little Maid 1.5.3+ / Curios 9.5+
 - 形态：独立模组（依赖 TLM 与 Curios，不修改上游代码）
 
-> 当前状态：**1.4.2 已完成并出包**（作用范围收敛到袋中女仆 + 轮盘工作状态内联 + 动作栏提示 + 三项数据安全修复）。
-> 构建产物：`build/libs/maid_soul_bag-1.4.2.jar`。服务端 17 段无头自测全部通过，客户端界面需在有显示器的机器验收。
+> 当前状态：**1.6.0 已完成并出包**（「牧师」职业 + 铁魔法法杖触发模型自带法杖姿势，含 YSM 模型支持）。
+> 构建产物：`build/libs/maid_soul_bag-1.6.0.jar`。服务端 21 段无头自测全部通过（含可选模组在场/缺席两种情况），
+> 客户端动画效果已在实机确认。
 > 研发路线与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)，环境与构建证据见
 > [docs/SESSION-REFERENCE.md](docs/SESSION-REFERENCE.md)。
 
@@ -28,6 +29,29 @@
 7. **按住 R（可配置）**：打开「女仆轮盘」，滚轮上下选择袋中 / 已放出的女仆，松开执行：收纳 → 在主人位置放出；在外 → 收回；骑乘 → 左下角提示，不执行。
 
 ## 功能
+
+### 牧师职业与铁魔法法杖姿势（1.5.0 / 1.6.0）
+
+- **牧师（`maid_soul_bag:priest`）**：把职业切到「牧师」后，女仆会照看**主人**和**同一个魂符袋放出去的其它女仆**。
+  当她们血量低于 75%、带有负面效果、或需要护盾（血量低于 90%）时，施放铁魔法的支援法术：
+  治疗祝福 / 治疗法阵 / 再生之云 / 神圣守护 / 净化。
+  - 只施放女仆身上「法术白名单」饰品里列出的法术；没装饰品或列表为空时牧师不工作，不会乱放攻击法术。
+  - 目标范围按袋子判定：主人优先，然后是同一袋子放出的女仆，按距离排序。
+  - **战斗外也会工作**，不需要先有攻击目标。
+  - 需要同时安装 Iron's Spells 'n Spellbooks 与 车万女仆：万法皆通；缺任一个时该职业不会出现，模组其余功能照常。
+- **支援法术能真正落到队友身上**：神圣守护 / 净化 / 治疗法阵 / 再生之云在铁魔法里是「以施法者为中心扫一片 + 友方过滤」，
+  而友方过滤比较的是*主人*关系，所以牧师直接施放会被过滤掉同袋子女仆。这类范围法术改由**受术女仆自己**作为施法者触发
+  （`target == caster` 必然通过过滤），效果落在她和身边；单体治疗祝福仍由牧师直接指向目标。
+- **铁魔法法杖触发模型自带的法杖姿势**。女仆模型有两套渲染体系，两条路都已覆盖：
+  - **geckolib 模型**（如「星之魔女」）：把模型已有的 `hold_mainhand:bow` 姿势烘焙成标签条件名
+    `hold_mainhand#irons_spellbooks:staff`，并按物品 id 注册条件
+    （`hold_mainhand$irons_spellbooks:artificer_cane` 等 6 把法杖），让法杖解析到同一姿势；
+    不改模型文件、不改上游代码、不引入 mixin，资源重载后自动重装。
+  - **YSM 模型**（如「魔法酒狐」，由[是，史蒂夫模型]渲染）：YSM 用**物品标签**判定持物姿势，
+    因此本模组提供数据包把 6 把铁魔法法杖并入 `yes_steve_model:bows`，使其播放 `hold_mainhand:bow`。
+    这类模型的设计本就是「弓箭与剑类武器替换为法杖」，而 1.21 的铁魔法把法杖从弓类拆了出去，
+    需要这一步补回。标签为合并语义，不影响其他物品，也不参与射击逻辑。
+- 注意：牧师是主动调用法术效果来施放，所以**不会播放万法皆通那套施法动作**；它得到的是上面这条法杖持握姿势。
 
 ### 魂符收纳与批量放出 / 收回（1.0.0）
 
@@ -138,8 +162,11 @@ Gradle 不会自动下载 JDK，也没有写死 `org.gradle.java.home`，用系�
 |---|---|
 | 车万女仆 TLM 1.5.3+ | `maven.modrinth:touhou-little-maid:tXG1TkGx` |
 | Curios 9.5.1+ | `maven.modrinth:curios:yohfFbgD` |
+| Iron's Spells 'n Spellbooks 3.16.3（可选） | `maven.modrinth:irons-spells-n-spellbooks:slKLosTb` |
+| 车万女仆：万法皆通 1.9.3-alpha.1（可选） | `maven.modrinth:touhou-little-maid-spell:jdEbkWt1` |
 
-两者都只需编译期 API，因此声明为 `compileOnly`；运行时由整合包或 `run/mods/` 提供。
+四个都只需编译期 API，因此声明为 `compileOnly`；运行时由整合包或 `run/mods/` 提供。
+后两个是**软依赖**：缺少时「牧师」职业不注册，模组其余功能照常加载。
 坐标里的 `tXG1TkGx` / `yohfFbgD` 是 Modrinth 的 versionId，可在 `gradle.properties` 里改版本。
 
 离线兜底：把 jar 放进 `./libs`，把 `build.gradle` 里的两行 `compileOnly "maven.modrinth:..."` 换成

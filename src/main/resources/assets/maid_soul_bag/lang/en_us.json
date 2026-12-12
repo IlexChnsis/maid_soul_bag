@@ -62,5 +62,12 @@
   "gui.maid_soul_bag.dim.overworld": "Overworld",
   "gui.maid_soul_bag.dim.nether": "Nether",
   "gui.maid_soul_bag.dim.end": "End",
+  "maid_soul_bag.configuration.priest": "Priest",
+  "maid_soul_bag.configuration.heal_threshold_percent": "Heal threshold (percent)",
+  "maid_soul_bag.configuration.cast_cooldown_ticks": "Cast cooldown (ticks)",
+  "task.maid_soul_bag.priest": "Priest",
+  "message.maid_soul_bag.priest.cast_self": "%s cast %s on you!",
+  "message.maid_soul_bag.priest.cast_other": "%s cast %s on %s!",
+  "task.maid_soul_bag.priest.desc": "Heals, shields and cleanses nearby allies.",
   "tooltip.maid_soul_bag.desc": "A palm-sized indigo cloth pouch, its mouth drawn into a thin vertical slit stitched with silver thread. A faint violet glow leaks from the seam; a faded red cord ties it shut, and a corner of white talisman paper peeks out."
 }

@@ -130,6 +130,9 @@ dependencies {
     // 离线兜底：把 jar 放进 ./libs 后改用 files("libs/<file>.jar")。
     compileOnly "maven.modrinth:touhou-little-maid:${tlm_version}"
     compileOnly "maven.modrinth:curios:${curios_version}"
+    // 牧师职业与法杖动画需要的可选依赖（软依赖：运行时缺失时功能自动降级）。
+    compileOnly "maven.modrinth:irons-spells-n-spellbooks:${irons_version}"
+    compileOnly "maven.modrinth:touhou-little-maid-spell:${maidspell_version}"
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

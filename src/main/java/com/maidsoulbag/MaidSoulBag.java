@@ -80,6 +80,8 @@ public final class MaidSoulBag {
         TABS.register(modEventBus);
         modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT,
                 com.maidsoulbag.config.ClientConfig.SPEC);
+        modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
+                com.maidsoulbag.config.ServerConfig.SPEC);
         if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT) {
             com.maidsoulbag.client.ClientIntegration.registerConfigScreen(modContainer);
         }

@@ -47,6 +47,17 @@ public final class CommonEvents {
                     }
                 }));
 
+        // Cast animation ping (server -> client): the priest casts via onCast, which never fills
+        // maidspell's casting state, so the client is told explicitly to play the pose.
+        registrar.playToClient(com.maidsoulbag.network.MaidCastPayload.TYPE,
+                com.maidsoulbag.network.MaidCastPayload.STREAM_CODEC, (payload, context) ->
+                        context.enqueueWork(() -> {
+                            if (FMLEnvironment.dist == Dist.CLIENT) {
+                                com.maidsoulbag.client.PriestCastingAnimations
+                                        .begin(payload.entityId(), payload.durationTicks());
+                            }
+                        }));
+
         // ... and the answer (server -> client). The handler only ever runs on the physical client.
         registrar.playToClient(WheelStatePayload.TYPE, WheelStatePayload.STREAM_CODEC, (payload, context) ->
                 context.enqueueWork(() -> {

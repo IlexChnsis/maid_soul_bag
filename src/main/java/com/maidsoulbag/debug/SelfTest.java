@@ -314,6 +314,32 @@ public final class SelfTest {
                 + " (expect true/true/true: only maids released from this bag are involved)");
         outsideMaid.discard();
 
+        // 19) the priest job is only offered when both optional spell mods are present
+        boolean irons = net.neoforged.fml.ModList.get().isLoaded("irons_spellbooks");
+        boolean maidspell = net.neoforged.fml.ModList.get().isLoaded("touhou_little_maid_spell");
+        boolean priestRegistered = com.github.tartaricacid.touhoulittlemaid.entity.task.TaskManager
+                .findTask(com.maidsoulbag.maid.PriestTask.UID).isPresent();
+        boolean shouldRegister = irons && maidspell;
+        log(source, "stage=19 priestJob irons=" + irons + " maidspell=" + maidspell
+                + " registered=" + priestRegistered + " expected=" + shouldRegister
+                + " (expect registered == irons && maidspell)");
+        // With both mods present, the job must also build its support behaviour.
+        int brainTasks = -1;
+        if (shouldRegister) {
+            EntityMaid priestMaid = spawnMaid(level, player, player.getX() + 2.5D, player.getZ() + 2.5D);
+            var priestTask = com.github.tartaricacid.touhoulittlemaid.entity.task.TaskManager
+                    .findTask(com.maidsoulbag.maid.PriestTask.UID).orElse(null);
+            if (priestTask != null) {
+                brainTasks = priestTask.createBrainTasks(priestMaid).size();
+            }
+            priestMaid.discard();
+        }
+        log(source, "stage=20 priestBrain tasks=" + brainTasks
+                + " (expect >0 when both mods are installed, -1 otherwise)");
+        if (shouldRegister && brainTasks <= 0) {
+            log(source, "stage=20 FAILED priest behaviour missing");
+        }
+
         wheelLiveMaid.discard();
         wheelRidingMaid.stopRiding();
         wheelBroom.discard();

@@ -62,5 +62,12 @@
   "gui.maid_soul_bag.dim.overworld": "主世界",
   "gui.maid_soul_bag.dim.nether": "下界",
   "gui.maid_soul_bag.dim.end": "末地",
+  "maid_soul_bag.configuration.priest": "牧师职业",
+  "maid_soul_bag.configuration.heal_threshold_percent": "治疗血量阈值（百分比）",
+  "maid_soul_bag.configuration.cast_cooldown_ticks": "施法间隔（刻）",
+  "task.maid_soul_bag.priest": "牧师",
+  "message.maid_soul_bag.priest.cast_self": "%s对你施放了%s！",
+  "message.maid_soul_bag.priest.cast_other": "%s对%s施放了%s！",
+  "task.maid_soul_bag.priest.desc": "为附近的同伴治疗、加盾并清除负面效果。",
   "tooltip.maid_soul_bag.desc": "巴掌大的靛紫色粗布小袋，袋口收成一道竖直的细缝，缝边用银线密密锁着。细缝深处偶尔浮出一点淡紫的微光，褪色红绳系口，布角露出半张白色符纸。"
 }
